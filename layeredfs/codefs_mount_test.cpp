@@ -445,13 +445,15 @@ int main() {
 
     patch_folder_exists = false;
     loose_folder_exists = true;
-    // A system program's policy keeps the native CodeFS.
+    // A system program's policy under a game's requested ID keeps the native
+    // CodeFS.
     const uint64_t system_id = 0x010000000000100dull;
     std::memcpy(policy + 0x90, &system_id, sizeof(system_id));
     result = prepareCodeFsMount(&native_fs, &sd_fs, program_id, file_methods,
                                 directory_methods, &workspace);
     assert(result.status == CodeFsMountStatus::NativeOnly);
-    assert(result.identity_status == CodeFsIdentityStatus::UnsupportedProgram);
+    assert(result.identity_status ==
+           CodeFsIdentityStatus::RequestedProgramMismatch);
     assert(workspace.view_count == 0);
 
     const uint64_t other_native_id = 0x0400000000017001ull;
@@ -555,6 +557,33 @@ int main() {
     std::memcpy(policy + 0x90, &compat_id, sizeof(compat_id));
     result = prepareCodeFsMount(&native_fs, &sd_fs, program_id, file_methods,
                                 directory_methods, &workspace);
+    assert(result.status == CodeFsMountStatus::NativeOnly);
+    assert(workspace.view_count == 0);
+
+    // creport with a mod: its whole ID names the folder, its rtld is added,
+    // and neither the attach module nor a patch made for a game joins.
+    const uint64_t creport_id = 0x0400000000000036ull;
+    const CodeFsFileSpec creport_files[] = {{"rtld", 600}};
+    std::memcpy(policy + 0x90, &creport_id, sizeof(creport_id));
+    loose_files = creport_files;
+    loose_file_count = 1;
+    loose_folder_exists = true;
+    patch_folder_exists = true;
+    result = prepareCodeFsMount(&native_fs, &sd_fs, creport_id, file_methods,
+                                directory_methods, &workspace, true);
+    assert(result.status == CodeFsMountStatus::Ready);
+    assert(workspace.program_id == creport_id);
+    assert(std::strcmp(observed_loose_path,
+                       "/kaihen/contents/0400000000000036/exefs") == 0);
+    assert(workspace.view_count == 4 && workspace.patch_count == 0);
+    assert(workspace.module_path[0] == '\0');
+    rtld = findCodeFsViewEntry(workspace.view, workspace.view_count, "/rtld");
+    assert(rtld && rtld->size == 600 && rtld->source == CodeFsSource::Loose);
+
+    // A system program without a folder stays native, whatever patches exist.
+    loose_folder_exists = false;
+    result = prepareCodeFsMount(&native_fs, &sd_fs, creport_id, file_methods,
+                                directory_methods, &workspace, true);
     assert(result.status == CodeFsMountStatus::NativeOnly);
     assert(workspace.view_count == 0);
 }

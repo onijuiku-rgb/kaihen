@@ -40,6 +40,10 @@ ACID and ACI0 are the same as the game's. Such a file can only change the
 fields before them, like the main thread's stack size. One in `exefs.nsp`
 is ignored.
 
+A system program's code can be replaced too, such as `creport`'s. Its folder
+is its whole program ID (`contents/0400000000000036/exefs/`), and patches
+named by build ID do not apply to it.
+
 Patches named by build ID work as in Atmosphère:
 
 | Path | Effect |
