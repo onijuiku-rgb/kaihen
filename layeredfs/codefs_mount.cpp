@@ -310,7 +310,13 @@ CodeFsMountResult prepareCodeFsMount(void* native_filesystem,
     }
 
     resetWorkspace(workspace);
-    if (!formatLoosePath(workspace->loose_path, requested_program_id) ||
+    // The Switch 1 compatibility modules (isCompatModuleProgramId) get IPS
+    // patches only: no mod folder, package or module. Their policy must
+    // still name the program, as a game's must.
+    const bool patch_only = isCompatModuleProgramId(requested_program_id);
+    if (patch_only) {
+        workspace->loose_path[0] = '\0';
+    } else if (!formatLoosePath(workspace->loose_path, requested_program_id) ||
         !formatPackagePath(workspace->loose_path, workspace->package_path)) {
         return {CodeFsMountStatus::NativeOnly,
                 CodeFsIdentityStatus::NotChecked, no_scan,
@@ -321,21 +327,25 @@ CodeFsMountResult prepareCodeFsMount(void* native_filesystem,
     // and compare its ID before publishing any replacement.
     scanPatchRoot(sd_filesystem, directory_methods, workspace);
     size_t loose_count = 0;
-    const CodeFsScanResult loose_scan = scanCodeFsDirectory(
-        sd_filesystem, workspace->loose_path, directory_methods,
-        &workspace->directory_entry, workspace->loose_files,
-        CodeFsMaxFiles, &loose_count);
-    if (loose_scan.status != CodeFsScanStatus::Success) loose_count = 0;
-    // A malformed package is ignored, as an absent one is.
+    CodeFsScanResult loose_scan = no_scan;
     size_t package_count = 0;
-    workspace->has_package = readCodeFsPackage(
-        sd_filesystem, workspace->package_path, file_methods,
-        workspace->package_files, CodeFsMaxFiles, &package_count) ==
-        CodeFsPackageStatus::Success;
+    if (!patch_only) {
+        loose_scan = scanCodeFsDirectory(
+            sd_filesystem, workspace->loose_path, directory_methods,
+            &workspace->directory_entry, workspace->loose_files,
+            CodeFsMaxFiles, &loose_count);
+        if (loose_scan.status != CodeFsScanStatus::Success) loose_count = 0;
+        // A malformed package is ignored, as an absent one is.
+        workspace->has_package = readCodeFsPackage(
+            sd_filesystem, workspace->package_path, file_methods,
+            workspace->package_files, CodeFsMaxFiles, &package_count) ==
+            CodeFsPackageStatus::Success;
+    }
     const bool has_mods = loose_count || workspace->has_package || workspace->patch_count;
     // Switch 2 games run with 04 program IDs.
     uint64_t module_size = 0;
-    const bool module = add_module && (requested_program_id >> 56) == 0x04 &&
+    const bool module = add_module && !patch_only &&
+        (requested_program_id >> 56) == 0x04 &&
         sdFileSize(sd_filesystem, file_methods, AttachModulePath, &module_size);
     if (!has_mods && !module) {
         return {CodeFsMountStatus::NativeOnly,

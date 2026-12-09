@@ -155,7 +155,8 @@ extern "C" void layeredfsObserveCodeFsMount(
     if (result || !output || !output->value || !*output->value ||
         !layeredfsSdFilesystem ||
         !layeredfsFsFileRead || !layeredfsCodeFsOpenFileOriginal ||
-        !isApplicationProgramId(requested_program_id)) return;
+        !(isApplicationProgramId(requested_program_id) ||
+          isCompatModuleProgramId(requested_program_id))) return;
 
     // The native mount returns the wrapper base through the output slot.
     // Its filesystem interface is at +8, like the qualified SD wrapper.
