@@ -514,4 +514,47 @@ int main() {
            CodeFsIdentityStatus::RequestedProgramMismatch);
 
     testAttachModule(file_methods, directory_methods, program_id);
+
+    // The Switch 1 compatibility modules' program: a patch-only view (the
+    // native files, IPS patches by build ID), never a mod folder or module.
+    const uint64_t compat_id = 0x0400000000000837ull;
+    std::memcpy(policy + 0x90, &compat_id, sizeof(compat_id));
+    policy[0xc] = 1;
+    loose_folder_exists = true;
+    patch_folder_exists = true;
+    result = prepareCodeFsMount(&native_fs, &sd_fs, compat_id, file_methods,
+                                directory_methods, &workspace, true);
+    assert(result.status == CodeFsMountStatus::Ready);
+    assert(workspace.program_id == compat_id);
+    assert(workspace.patch_count == 1);
+    assert(workspace.loose_count == 0 && !workspace.has_package);
+    assert(workspace.native_count == 3 && workspace.view_count == 3);
+    assert(workspace.module_path[0] == '\0');
+    for (size_t index = 0; index < workspace.view_count; index++)
+        assert(workspace.view[index].source == CodeFsSource::Native);
+    assert(!patch_root.open && !patch_set.open && !native_directory.open);
+
+    // Without a patch it stays native.
+    patch_folder_exists = false;
+    result = prepareCodeFsMount(&native_fs, &sd_fs, compat_id, file_methods,
+                                directory_methods, &workspace, true);
+    assert(result.status == CodeFsMountStatus::NativeOnly);
+    assert(workspace.view_count == 0);
+
+    // The mount's policy must be the compatibility program's own.
+    patch_folder_exists = true;
+    std::memcpy(policy + 0x90, &program_id, sizeof(program_id));
+    result = prepareCodeFsMount(&native_fs, &sd_fs, compat_id, file_methods,
+                                directory_methods, &workspace, true);
+    assert(result.status == CodeFsMountStatus::NativeOnly);
+    assert(result.identity_status ==
+           CodeFsIdentityStatus::RequestedProgramMismatch);
+    assert(workspace.view_count == 0);
+
+    // A game's own mount still ignores a compatibility program's policy.
+    std::memcpy(policy + 0x90, &compat_id, sizeof(compat_id));
+    result = prepareCodeFsMount(&native_fs, &sd_fs, program_id, file_methods,
+                                directory_methods, &workspace);
+    assert(result.status == CodeFsMountStatus::NativeOnly);
+    assert(workspace.view_count == 0);
 }

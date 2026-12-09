@@ -115,8 +115,11 @@ CodeFsIdentityResult readCodeFsIdentity(void* filesystem,
                         identity.program_id = read64(aci + 0x10);
                         // META +0xc: bit 0 marks a 64-bit process.
                         identity.is_64bit = (meta[0xc] & 1) != 0;
-                        // Only games get a view; system modules stay native.
-                        if (!isApplicationProgramId(identity.program_id)) {
+                        // Only games get a view; system modules stay native,
+                        // except the compatibility modules, which get a
+                        // patch-only view (codefs_mount.cpp).
+                        if (!isApplicationProgramId(identity.program_id) &&
+                            !isCompatModuleProgramId(identity.program_id)) {
                             identity.status = CodeFsIdentityStatus::UnsupportedProgram;
                             identity.program_id = 0;
                         }

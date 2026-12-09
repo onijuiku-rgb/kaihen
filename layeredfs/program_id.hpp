@@ -16,7 +16,19 @@ inline constexpr bool isApplicationProgramId(std::uint64_t program_id) {
     return (space == 0x01 || space == 0x04) && id >= 0x10000;
 }
 
+/// The Switch 1 compatibility modules (nnCompatTrampoline, nnCompatThin,
+/// nnCompat as compat0..2) that Loader maps into every Switch 1 game on
+/// Switch 2: 0x0400000000000837 (A64) and 0x0400000000000843 (A32). Their
+/// code mount gets build-ID IPS patches only (prepareCodeFsMount), so that
+/// for example nnCompatThin's fixed 3 GiB heap reservation can be changed.
+inline constexpr bool isCompatModuleProgramId(std::uint64_t program_id) {
+    return program_id == 0x0400000000000837ull ||
+           program_id == 0x0400000000000843ull;
+}
+
 static_assert(isApplicationProgramId(0x0400486024dec000));
+static_assert(!isApplicationProgramId(0x0400000000000837));
+static_assert(isCompatModuleProgramId(0x0400000000000837));
 static_assert(isApplicationProgramId(0x0100b8e016f76000));
 static_assert(!isApplicationProgramId(0x0400000000000000)); // FS
 static_assert(!isApplicationProgramId(0x010000000000100d)); // a system applet
