@@ -41,6 +41,18 @@ runs as one, opens hbmenu too, while LayeredFS is on.
 kaiHEN loads game mods from the SD card, in a layout like Atmosphère's
 LayeredFS. See [`layeredfs/README.md`](layeredfs/README.md).
 
+A mod folder can carry the game's name, as in
+`sdmc:/kaihen/contents/0100000000010000 [Super Mario Odyssey]/`. kaiHEN adds
+the name itself.
+
+## Overlays
+
+The release includes [Ultrahand](https://github.com/ppkantorski/Ultrahand-Overlay)
+and [nx-ovlloader](https://github.com/ppkantorski/nx-ovlloader), the plugin that
+runs it. Hold C to open the menu; a short press still opens GameChat. Overlays
+go in `sdmc:/switch/.overlays/`. If the menu does not open, run Ultrahand Reload
+from hbmenu.
+
 ## Developing homebrew
 
 See the devkit repository,
@@ -82,12 +94,17 @@ nx-hbmenu (`sdcard/hbmenu.nro`), RO, kaiHEN and nx-hbloader
 (`sdcard/kaihen/bin/ro/main`, `sdcard/kaihen/bin/hen/main`,
 `sdcard/kaihen/bin/game/main`), the attach module
 (`sdcard/kaihen/bin/attach/subsdk`), OunceShell
-(`sdcard/switch/ounceshell/ounceshell.nro`, a file manager with an FTP server), and the
+(`sdcard/switch/ounceshell/ounceshell.nro`, a file manager with an FTP server),
+Ultrahand with nx-ovlloader (see [Overlays](#overlays)), and the
 shared libraries of dynamically linked programs from the devkit's packages
 (`sdcard/kaihen/lib/`), all built at the commits that the Dockerfile names.
 The acquisition tool also reads RO from there during startup. It reads
 `bootstrap.bin` itself, and that file does not go on the SD card. `licenses/` has the licenses of
 everything in the zip.
+
+`make -f release/Makefile ultrahand` builds only Ultrahand and nx-ovlloader,
+without Docker, and writes what goes on the SD card to
+`build/release/ultrahand-sdcard/`.
 
 The host tests, `sh hen/test.sh` and `sh ro/test.sh`,
 build with the host compiler and read libounce's headers from

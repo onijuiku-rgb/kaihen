@@ -15,6 +15,11 @@
 #     switch/ounceshell/ounceshell.nro
 #                                OunceShell, the VitaShell port, in the folder
 #                                that holds its settings
+#     kaihen/plugins/nx-ovlloader/
+#                                the plugin that runs overlays
+#     switch/.overlays/ovlmenu.ovl, config/ultrahand/
+#                                Ultrahand, the overlay menu, and its files
+#     switch/Ultrahand-Reload/   restarts nx-ovlloader from hbmenu
 #   bootstrap.bin                the host reads it during acquisition
 #   licenses/                    the licenses of everything above
 #
@@ -22,7 +27,11 @@
 #   make -f release/Makefile RELEASE_ZIP=FILE \
 #       HBLOADER_URL=... HBLOADER_COMMIT=... HBMENU_URL=... HBMENU_COMMIT=... \
 #       OUNCESHELL_URL=... OUNCESHELL_COMMIT=... VERSION=...
-# VERSION is the release's version, for kaihen/system.json.
+# VERSION is the release's version, for kaihen/system.json. Ultrahand's sources
+# and commits are the Dockerfile's unless they are set.
+#
+# Ultrahand alone, for the SD card's root, in build/release/ultrahand-sdcard:
+#   make -f release/Makefile ultrahand
 DEVKITPRO ?= /opt/devkitpro
 RELEASE_ZIP ?= build/kaiHEN.zip
 VERSION ?= dev
@@ -30,7 +39,23 @@ DEPS := build/release
 HBLOADER := $(DEPS)/nx-hbloader
 HBMENU := $(DEPS)/nx-hbmenu
 OUNCESHELL := $(DEPS)/ounceshell
+ULTRAHAND := $(DEPS)/ultrahand
+OVLLOADER := $(DEPS)/nx-ovlloader
+ULTRAHAND_SDCARD := $(DEPS)/ultrahand-sdcard
+# This tree's libkaihen, installed as a portlib folder. Ultrahand and
+# nx-ovlloader use plugin commands that the devkit's package may not have yet.
+KAIHEN_SDK := $(abspath $(DEPS)/kaihen-sdk)
 STAGE := $(DEPS)/zip
+
+# The value of an ARG in the Dockerfile.
+pin = $(shell sed -n 's/^ARG $(1)=//p' Dockerfile)
+ULTRAHAND_URL ?= $(call pin,ULTRAHAND_URL)
+ULTRAHAND_COMMIT ?= $(call pin,ULTRAHAND_COMMIT)
+LIBULTRAHAND_URL ?= $(call pin,LIBULTRAHAND_URL)
+LIBULTRAHAND_COMMIT ?= $(call pin,LIBULTRAHAND_COMMIT)
+OVLLOADER_URL ?= $(call pin,OVLLOADER_URL)
+OVLLOADER_COMMIT ?= $(call pin,OVLLOADER_COMMIT)
+
 LICENSES := $(STAGE)/licenses
 # The shared libraries that hbloader looks for in sdmc:/kaihen/lib when a
 # dynamically linked program does not bring its own: libounce's runtime
@@ -49,11 +74,11 @@ empty :=
 space := $(empty) $(empty)
 SYSTEM_COMPONENTS := libounce=$(subst $(space),$(comma),$(LIBOUNCE_SHARED)) \
 	ouncevk=$(subst $(space),$(comma),$(OUNCEVK_SHARED))
-# devkitPro's Switch portlibs that hbmenu and OunceShell link, that
+# devkitPro's Switch portlibs that hbmenu, OunceShell and Ultrahand link, that
 # ship a license file.
 PORTLIB_LICENSES := $(DEVKITPRO)/portlibs/switch/licenses
 PORTLIBS := bzip2 freetype libarchive libconfig libjpeg-turbo libpng libzstd \
-	sdl2_image sdl2_ttf zlib
+	mbedtls sdl2_image sdl2_ttf zlib
 
 # Checks out one commit of a repository into a folder.
 #   $(call checkout,DIR,URL,COMMIT)
@@ -66,7 +91,7 @@ endef
 
 # Copies the licenses of kaiHEN, the programs, and the libraries linked into
 # them. The portlibs without a license file (physfs, harfbuzz, SDL 2, libwebp,
-# expat, lz4, liblzma, libvorbis, libogg, Oniguruma) have theirs in
+# expat, lz4, liblzma, libvorbis, libogg, Oniguruma, curl) have theirs in
 # release/licenses, from upstream at the installed versions. libstdc++.so.6
 # is GCC's library as a file of its own: its license and the GCC Runtime
 # Library Exception are there too.
@@ -80,6 +105,11 @@ define copy_licenses
 	cp $(OUNCESHELL)/LICENSE $(LICENSES)/ounceshell-GPL-3.0.txt
 	cp $(OUNCESHELL)/switch2/third_party/ftpd/LICENSE $(LICENSES)/ftpd-Unlicense.txt
 	cp $(OUNCESHELL)/switch2/resources/NotoSans-OFL.txt $(LICENSES)/notosans-OFL.txt
+	cp $(ULTRAHAND)/LICENSE $(LICENSES)/ultrahand-GPL-2.0.txt
+	cp $(ULTRAHAND)/SUB_LICENSE $(LICENSES)/ultrahand-CC-BY-4.0.txt
+	cp $(ULTRAHAND)/lib/libultrahand/LICENSE $(LICENSES)/libultrahand-GPL-2.0.txt
+	cp $(ULTRAHAND)/lib/libultrahand/SUB_LICENSE $(LICENSES)/libultrahand-CC-BY-4.0.txt
+	cp $(OVLLOADER)/LICENSE.md $(LICENSES)/nx-ovlloader-ISC.md
 	cp $(DEVKITPRO)/libounce/licenses/* $(LICENSES)/
 	cp -r $(DEVKITPRO)/portlibs/switch2/share/licenses/ouncevk $(LICENSES)/
 	for lib in $(PORTLIBS); do \
@@ -106,12 +136,30 @@ $(OUNCESHELL)/build/switch2/ounceshell.nro:
 	$(call checkout,$(OUNCESHELL),$(OUNCESHELL_URL),$(OUNCESHELL_COMMIT))
 	$(MAKE) -C $(OUNCESHELL) -f switch2/Makefile
 
+kaihen-sdk: kaihen
+	$(MAKE) -C libkaihen install PORTLIB=$(KAIHEN_SDK)
+
+$(OVLLOADER)/out/kaihen/plugins/nx-ovlloader/nx-ovlloader.nso: | kaihen-sdk
+	$(call checkout,$(OVLLOADER),$(OVLLOADER_URL),$(OVLLOADER_COMMIT))
+	$(MAKE) -C $(OVLLOADER) ounce PORTLIBS_SWITCH2=$(KAIHEN_SDK)
+
+$(ULTRAHAND)/out/switch/.overlays/ovlmenu.ovl: | kaihen-sdk
+	$(call checkout,$(ULTRAHAND),$(ULTRAHAND_URL),$(ULTRAHAND_COMMIT))
+	$(call checkout,$(ULTRAHAND)/lib/libultrahand,$(LIBULTRAHAND_URL),$(LIBULTRAHAND_COMMIT))
+	$(MAKE) -C $(ULTRAHAND) ounce PORTLIBS_SWITCH2=$(KAIHEN_SDK)
+
+ultrahand: $(OVLLOADER)/out/kaihen/plugins/nx-ovlloader/nx-ovlloader.nso \
+        $(ULTRAHAND)/out/switch/.overlays/ovlmenu.ovl
+	rm -rf $(ULTRAHAND_SDCARD)
+	mkdir -p $(ULTRAHAND_SDCARD)
+	cp -r $(OVLLOADER)/out/. $(ULTRAHAND)/out/. $(ULTRAHAND_SDCARD)/
+
 # The zip has three parts:
 #   sdcard/        goes to the SD card as it is: the host copies it whole.
 #                  The host also reads kaihen/bin/ro/main during acquisition.
 #   bootstrap.bin  the host reads it itself during acquisition.
 #   licenses/      the licenses of everything in the zip.
-$(RELEASE_ZIP): kaihen $(HBLOADER)/build/clean/main \
+$(RELEASE_ZIP): kaihen ultrahand $(HBLOADER)/build/clean/main \
         $(HBMENU)/build/nro/nro/hbmenu.nro $(OUNCESHELL)/build/switch2/ounceshell.nro
 	rm -rf $(STAGE)
 	mkdir -p $(STAGE)/sdcard/kaihen/bin/ro $(STAGE)/sdcard/kaihen/bin/hen \
@@ -126,9 +174,10 @@ $(RELEASE_ZIP): kaihen $(HBLOADER)/build/clean/main \
 	cp $(SHARED_LIBRARIES) $(STAGE)/sdcard/kaihen/lib/
 	sh release/system-manifest.sh "$(VERSION)" $(STAGE)/sdcard $(SYSTEM_COMPONENTS)
 	cp $(OUNCESHELL)/build/switch2/ounceshell.nro $(STAGE)/sdcard/switch/ounceshell/
+	cp -r $(ULTRAHAND_SDCARD)/. $(STAGE)/sdcard/
 	$(copy_licenses)
 	mkdir -p $(dir $(abspath $@))
 	rm -f $@
 	cd $(STAGE) && zip -q -r -X $(abspath $@) .
 
-.PHONY: all kaihen
+.PHONY: all kaihen kaihen-sdk ultrahand

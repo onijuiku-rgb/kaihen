@@ -3,8 +3,8 @@
 #   docker build --output out .
 #     ->  out/ro/main, out/hen/main, out/attach/subsdk, out/bootstrap.bin, out/libkaihen/
 #   docker build --build-arg RELEASE=1 --output out .
-#     ->  out/kaiHEN.zip, with nx-hbloader, nx-hbmenu and OunceShell at the
-#         commits below (release/Makefile)
+#     ->  out/kaiHEN.zip, with nx-hbloader, nx-hbmenu, OunceShell and
+#         Ultrahand at the commits below (release/Makefile)
 #   docker build --target build -t kaihen-build .   (the build environment)
 # DEVKIT_IMAGE is the devkit's image: build it from the devkit repository, tagged
 # ounce-devkit, or name another with --build-arg DEVKIT_IMAGE=...
@@ -19,6 +19,14 @@ ARG HBMENU_URL=https://github.com/ouncebrew/ounce-hbmenu.git
 ARG HBMENU_COMMIT=b28851eac351bc5f41424a384de0c1daca33c3b7
 ARG OUNCESHELL_URL=https://github.com/kurumuz/ounceshell.git
 ARG OUNCESHELL_COMMIT=b2655caf6f8e48084bde84f18c28f834358f8286
+# Ultrahand's Switch 2 branches (nx2-develop). LIBULTRAHAND_COMMIT replaces the
+# commit that Ultrahand's submodule names, which has no Switch 2 support.
+ARG ULTRAHAND_URL=https://github.com/ppkantorski/Ultrahand-Overlay.git
+ARG ULTRAHAND_COMMIT=aa3262f4a143838c5ce7f1fdf4f10e6e8927b646
+ARG LIBULTRAHAND_URL=https://github.com/ppkantorski/libultrahand.git
+ARG LIBULTRAHAND_COMMIT=bad1966825dc6164bd24248c7fba79fad6f07a00
+ARG OVLLOADER_URL=https://github.com/ppkantorski/nx-ovlloader.git
+ARG OVLLOADER_COMMIT=9c938c4773320234c0eddfba38f65c544165e3b2
 COPY . /src
 WORKDIR /src
 RUN make -j"$(nproc)" \
