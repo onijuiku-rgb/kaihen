@@ -89,7 +89,10 @@ sdout: all $(HBLOADER_MAIN) $(BASE_ZIP)
 	cp -R build/release/ultrahand-sdcard/. $(SDOUT)/
 	cp build/release/ultrahand/LICENSE $(SDOUT)/kaihen/licenses/ultrahand-GPL-2.0.txt
 	cp build/release/ultrahand/SUB_LICENSE $(SDOUT)/kaihen/licenses/ultrahand-CC-BY-4.0.txt
+	cp build/release/ultrahand/lib/libultrahand/LICENSE $(SDOUT)/kaihen/licenses/libultrahand-GPL-2.0.txt
+	cp build/release/ultrahand/lib/libultrahand/SUB_LICENSE $(SDOUT)/kaihen/licenses/libultrahand-CC-BY-4.0.txt
 	cp build/release/nx-ovlloader/LICENSE.md $(SDOUT)/kaihen/licenses/nx-ovlloader-ISC.md
+	cp -R $(DEVKITPRO)/portlibs/switch/licenses/switch-mbedtls $(SDOUT)/kaihen/licenses/mbedtls
 	cp release/licenses/curl.txt $(SDOUT)/kaihen/licenses/
 	rm -rf $(BASE_DIR)
 
