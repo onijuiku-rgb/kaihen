@@ -88,6 +88,14 @@ shared libraries (`kaihen/lib/`), `kaihen/system.json` and the licenses
 (`kaihen/licenses/`) from a kaiHEN release zip, downloaded once from `BASE_URL`
 (release `BASE_VERSION`) unless `BASE_ZIP` names a local one.
 
+```sh
+make release
+```
+
+deletes the old build, builds everything again and writes a release named with
+the date: the folder `build/20261226.KaiHEN/` and `build/20261226.KaiHEN.zip`,
+with `sdcard/`, `bootstrap.bin` and `licenses/`.
+
 With Docker (or Podman), in the devkit's image.
 
 ```sh

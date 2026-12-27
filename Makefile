@@ -100,11 +100,34 @@ sdout: all $(HBLOADER_MAIN) $(BASE_ZIP)
 	cp release/licenses/curl.txt $(SDOUT)/kaihen/licenses/
 	rm -rf $(BASE_DIR)
 
+# make release: a release zip from a clean build, named with the date:
+#   build/20261226.KaiHEN/     its contents: sdcard/ (sdout/), bootstrap.bin, licenses/
+#   build/20261226.KaiHEN.zip
+# It first deletes the old build and any older dated release. Only the downloaded
+# BASE_ZIP is kept. make release RELEASE_DATE=20261226 sets the date.
+RELEASE_DATE ?= $(shell date +%Y%m%d)
+RELEASE_DIR = build/$(RELEASE_DATE).KaiHEN
+
+release:
+	rm -rf build/*.KaiHEN build/*.KaiHEN.zip $(SDOUT)
+	mkdir -p build/release
+	find build/release -mindepth 1 -maxdepth 1 ! -name 'kaiHEN-*.zip' -exec rm -rf {} +
+	$(MAKE) clean-components
+	$(MAKE) sdout SDOUT_VERSION=$(RELEASE_DATE).chlorine
+	mkdir -p $(RELEASE_DIR)
+	cp -R $(SDOUT) $(RELEASE_DIR)/sdcard
+	mv $(RELEASE_DIR)/sdcard/kaihen/licenses $(RELEASE_DIR)/licenses
+	cp bootstrap/build/bootstrap.bin $(RELEASE_DIR)/bootstrap.bin
+	cd $(RELEASE_DIR) && zip -q -r -X ../$(RELEASE_DATE).KaiHEN.zip .
+	@echo "Release: $(RELEASE_DIR).zip"
+
 # LayeredFS is built by HEN's Makefile (its resident images), so it is not one
 # of the components, but it is cleaned with them.
-clean:
-	for component in $(COMPONENTS); do $(MAKE) -C $$component clean; done
-	$(MAKE) -C layeredfs clean LIBOUNCE_NX=$(abspath $(LIBOUNCE))
+clean: clean-components
 	rm -rf $(SDOUT) build/release
 
-.PHONY: all clean sdout $(COMPONENTS)
+clean-components:
+	for component in $(COMPONENTS); do $(MAKE) -C $$component clean; done
+	$(MAKE) -C layeredfs clean LIBOUNCE_NX=$(abspath $(LIBOUNCE))
+
+.PHONY: all clean clean-components sdout release $(COMPONENTS)
