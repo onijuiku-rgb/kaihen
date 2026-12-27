@@ -23,6 +23,7 @@
 #     switch/.overlays/ovlmenu.ovl, config/ultrahand/
 #                                Ultrahand, the overlay menu, and its files
 #     switch/Ultrahand-Reload/   restarts nx-ovlloader from hbmenu
+#     switch/kaihen-reload/      kaiHEN Reloader
 #   bootstrap.bin                the same bootstrap; the host reads it during
 #                                acquisition
 #   licenses/                    the licenses of everything above
@@ -194,6 +195,8 @@ stage: kaihen ultrahand $(HBLOADER)/build/clean/main \
 	sh release/system-manifest.sh "$(VERSION)" $(STAGE)/sdcard $(SYSTEM_COMPONENTS)
 	cp $(OUNCESHELL)/build/switch2/ounceshell.nro $(STAGE)/sdcard/switch/ounceshell/
 	cp -r $(ULTRAHAND_SDCARD)/. $(STAGE)/sdcard/
+	mkdir -p $(STAGE)/sdcard/switch/kaihen-reload
+	cp reload/kaihen-reload.nro $(STAGE)/sdcard/switch/kaihen-reload/
 	$(copy_licenses)
 
 $(RELEASE_ZIP): stage

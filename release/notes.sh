@@ -56,6 +56,7 @@ kaiHEN-$version.zip layout:
   - \`switch/ounceshell/ounceshell.nro\`: OunceShell, in the folder that holds its settings. Releases up to 20261127 had it at \`switch/ounceshell.nro\`; the acquisition tool deletes that file.
   - \`kaihen/plugins/nx-ovlloader/\`, \`switch/.overlays/ovlmenu.ovl\` and \`config/ultrahand/\`: Ultrahand, the overlay menu, and the plugin that runs it. Hold C to open it.
   - \`switch/Ultrahand-Reload/Ultrahand-Reload.nro\`: restarts that plugin from hbmenu
+  - \`switch/kaihen-reload/kaihen-reload.nro\`: kaiHEN Reloader, which reloads kaiHEN from the SD card and starts and stops plugins
 - \`bootstrap.bin\`: the same bootstrap; the acquisition tool reads it itself.
 - \`licenses/\`: the licenses of everything above
 

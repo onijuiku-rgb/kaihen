@@ -5,6 +5,7 @@
 #   bootstrap/build/bootstrap.bin the native bootstrap
 #   attach/build/subsdk           the attach module that LayeredFS adds to games
 #   libkaihen/build/            the homebrew API library the devkit ships
+#   reload/kaihen-reload.nro      kaiHEN Reloader, a homebrew app
 #
 #   make                     with an installed devkit ($DEVKITPRO/libounce)
 #   make LIBOUNCE=DIR     with a libounce build (a checkout's nx folder,
@@ -14,7 +15,7 @@ DEVKITPRO ?= /opt/devkitpro
 LIBOUNCE ?= $(DEVKITPRO)/libounce
 export DEVKITPRO LIBOUNCE
 
-COMPONENTS := libkaihen ro hen bootstrap attach
+COMPONENTS := libkaihen ro hen bootstrap attach reload
 
 all: $(COMPONENTS)
 
@@ -30,6 +31,7 @@ $(COMPONENTS):
 #                          release/patches/hbloader-*.patch applied (fetched and
 #                          built once, into build/release/nx-hbloader)
 #   kaihen/bootstrap.bin   the native bootstrap, which Civ-Autoloader reads
+#   switch/kaihen-reload/  kaiHEN Reloader
 #   kaihen/plugins/nx-ovlloader/, switch/.overlays/, switch/Ultrahand-Reload/,
 #   config/ultrahand/      Ultrahand and the plugin that runs it, at the commits
 #                          the Dockerfile pins (release/Makefile, ultrahand)
@@ -83,6 +85,8 @@ sdout: all $(HBLOADER_MAIN) $(BASE_ZIP)
 	cp attach/build/subsdk_fps $(SDOUT)/kaihen/bin/attach/subsdk_fps
 	cp $(HBLOADER_MAIN) $(SDOUT)/kaihen/bin/game/main
 	cp bootstrap/build/bootstrap.bin $(SDOUT)/kaihen/bootstrap.bin
+	mkdir -p $(SDOUT)/switch/kaihen-reload
+	cp reload/kaihen-reload.nro $(SDOUT)/switch/kaihen-reload/kaihen-reload.nro
 	sed '2s/"version": "[^"]*"/"version": "$(SDOUT_VERSION)"/' \
 		$(BASE_DIR)/sdcard/kaihen/system.json > $(SDOUT)/kaihen/system.json
 	$(MAKE) -f release/Makefile ultrahand

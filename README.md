@@ -25,6 +25,8 @@ There are also various fake kaiHEN downloads going around, so please be careful!
   process when it starts. See `layeredfs/README.md`.
 - `attach/`: a small module that LayeredFS adds to Switch 2 games, so that
   plugins can reach the running game. See `attach/README.md`.
+- `reload/`: kaiHEN Reloader, a homebrew app. It reloads kaiHEN from the SD
+  card without restarting the console, and starts, stops and restarts plugins.
 - `libkaihen/`: kaiHEN's homebrew API, with added JIT support.
 - `common/`: code and protocol definitions.
 
@@ -81,7 +83,7 @@ make sdout [BASE_ZIP=path/to/kaiHEN.zip]
 ```
 
 writes `sdout/`, everything a console needs laid out as the SD card's root:
-kaiHEN's own binaries, nx-hbloader and Ultrahand built here, and nx-hbmenu, OunceShell, the
+kaiHEN's own binaries (with kaiHEN Reloader), nx-hbloader and Ultrahand built here, and nx-hbmenu, OunceShell, the
 shared libraries (`kaihen/lib/`), `kaihen/system.json` and the licenses
 (`kaihen/licenses/`) from a kaiHEN release zip, downloaded once from `BASE_URL`
 (release `BASE_VERSION`) unless `BASE_ZIP` names a local one.

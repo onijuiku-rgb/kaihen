@@ -3,6 +3,8 @@
 /bootstrap/build/
 /libkaihen/build/
 /attach/build/
+/reload/build/
+/reload/kaihen-reload.*
 /sdout/
 /build/
 /sdout.zip
