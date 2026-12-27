@@ -105,8 +105,11 @@ sdout: all $(HBLOADER_MAIN) $(BASE_ZIP)
 #   build/20261226.KaiHEN.zip
 # It first deletes the old build and any older dated release. Only the downloaded
 # BASE_ZIP is kept. make release RELEASE_DATE=20261226 sets the date.
+# The zip's SHA-256 is printed, and written to the "SHA-256:" line of the
+# release notes if build/notes-<date>.chlorine.md exists.
 RELEASE_DATE ?= $(shell date +%Y%m%d)
 RELEASE_DIR = build/$(RELEASE_DATE).KaiHEN
+RELEASE_NOTES = build/notes-$(RELEASE_DATE).chlorine.md
 
 release:
 	rm -rf build/*.KaiHEN build/*.KaiHEN.zip $(SDOUT)
@@ -119,7 +122,11 @@ release:
 	mv $(RELEASE_DIR)/sdcard/kaihen/licenses $(RELEASE_DIR)/licenses
 	cp bootstrap/build/bootstrap.bin $(RELEASE_DIR)/bootstrap.bin
 	cd $(RELEASE_DIR) && zip -q -r -X ../$(RELEASE_DATE).KaiHEN.zip .
-	@echo "Release: $(RELEASE_DIR).zip"
+	@sum=$$(sha256sum $(RELEASE_DIR).zip | cut -d' ' -f1); \
+	if [ -f $(RELEASE_NOTES) ]; then \
+		sed -i "s/^SHA-256: .*/SHA-256: \`$$sum\`/" $(RELEASE_NOTES); \
+	fi; \
+	echo "Release: $(RELEASE_DIR).zip"; echo "SHA-256: $$sum"
 
 # LayeredFS is built by HEN's Makefile (its resident images), so it is not one
 # of the components, but it is cleaned with them.
