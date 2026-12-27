@@ -30,16 +30,23 @@ $(COMPONENTS):
 #                          release/patches/hbloader-*.patch applied (fetched and
 #                          built once, into build/release/nx-hbloader)
 #   kaihen/bootstrap.bin   the native bootstrap, which Civ-Autoloader reads
+#   kaihen/plugins/nx-ovlloader/, switch/.overlays/, switch/Ultrahand-Reload/,
+#   config/ultrahand/      Ultrahand and the plugin that runs it, at the commits
+#                          the Dockerfile pins (release/Makefile, ultrahand)
 # and, from the kaiHEN release zip BASE_ZIP (downloaded once from BASE_URL into
 # build/release/, or a local file: make sdout BASE_ZIP=path/to/kaiHEN.zip):
 #   hbmenu.nro, switch/ounceshell/ounceshell.nro
 #   kaihen/lib/            the shared libraries of dynamically linked programs
-#   kaihen/system.json     those libraries, with their versions and SHA-256
+#   kaihen/system.json     those libraries, with their versions and SHA-256,
+#                          with SDOUT_VERSION as kaiHEN's version
 #   kaihen/licenses/       the zip's licenses/
 # Those are not built here: hbmenu and OunceShell need devkitPro's Switch portlibs
 # (libconfig, freetype, SDL2 ...) and the libraries come from the devkit's packages,
 # which the release build (release/Makefile, run by the Dockerfile) has.
 SDOUT ?= sdout
+# The Chlorine app reads ".chlorine" as: this kaiHEN serves mods to system
+# programs, so its creport works. This tree does.
+SDOUT_VERSION ?= $(shell date +%Y%m%d).chlorine
 HBLOADER_URL ?= $(shell sed -n 's/^ARG HBLOADER_URL=//p' Dockerfile)
 HBLOADER_COMMIT ?= $(shell sed -n 's/^ARG HBLOADER_COMMIT=//p' Dockerfile)
 HBLOADER_MAIN := build/release/nx-hbloader/build/clean/main
@@ -76,6 +83,14 @@ sdout: all $(HBLOADER_MAIN) $(BASE_ZIP)
 	cp attach/build/subsdk_fps $(SDOUT)/kaihen/bin/attach/subsdk_fps
 	cp $(HBLOADER_MAIN) $(SDOUT)/kaihen/bin/game/main
 	cp bootstrap/build/bootstrap.bin $(SDOUT)/kaihen/bootstrap.bin
+	sed '2s/"version": "[^"]*"/"version": "$(SDOUT_VERSION)"/' \
+		$(BASE_DIR)/sdcard/kaihen/system.json > $(SDOUT)/kaihen/system.json
+	$(MAKE) -f release/Makefile ultrahand
+	cp -R build/release/ultrahand-sdcard/. $(SDOUT)/
+	cp build/release/ultrahand/LICENSE $(SDOUT)/kaihen/licenses/ultrahand-GPL-2.0.txt
+	cp build/release/ultrahand/SUB_LICENSE $(SDOUT)/kaihen/licenses/ultrahand-CC-BY-4.0.txt
+	cp build/release/nx-ovlloader/LICENSE.md $(SDOUT)/kaihen/licenses/nx-ovlloader-ISC.md
+	cp release/licenses/curl.txt $(SDOUT)/kaihen/licenses/
 	rm -rf $(BASE_DIR)
 
 # LayeredFS is built by HEN's Makefile (its resident images), so it is not one

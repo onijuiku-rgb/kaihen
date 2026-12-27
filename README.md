@@ -81,7 +81,7 @@ make sdout [BASE_ZIP=path/to/kaiHEN.zip]
 ```
 
 writes `sdout/`, everything a console needs laid out as the SD card's root:
-kaiHEN's own binaries and nx-hbloader built here, and nx-hbmenu, OunceShell, the
+kaiHEN's own binaries, nx-hbloader and Ultrahand built here, and nx-hbmenu, OunceShell, the
 shared libraries (`kaihen/lib/`), `kaihen/system.json` and the licenses
 (`kaihen/licenses/`) from a kaiHEN release zip, downloaded once from `BASE_URL`
 (release `BASE_VERSION`) unless `BASE_ZIP` names a local one.
