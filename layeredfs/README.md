@@ -17,6 +17,18 @@ digits set to `000`:
 - A Switch 1 game without a Switch 2 Edition runs with its Switch 1 title
   ID, which starts with `01`: the same folder name as Atmosphère's.
 
+The ID can be followed by a space and any text, such as
+`0100000000010000 [Super Mario Odyssey]`. HEN adds the game's title itself:
+it renames `<folder-id>` folders when it starts and after each game, while no
+game is open. The title comes from the console, so a game that is not
+installed keeps its folder's name. Set `name_folders = 0` in the
+`[layeredfs]` section of `kaihen.ini` to turn the renaming off; folders with
+a title still work.
+
+If a game has both folders, only the one without a title is used, and
+neither is renamed. So copy a mod's update into the folder with the title,
+or a new `<folder-id>` folder will hide it.
+
 To find a game's folder, launch the game once and read
 `sdmc:/kaihen/layeredfs/status.txt`. Its last line names the folder that
 the game's mods were read from.

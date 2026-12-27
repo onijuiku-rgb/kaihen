@@ -19,13 +19,12 @@
 #include <new>
 
 #include "layeredfs_service_catalog.hpp"
+#include "../../layeredfs/mod_folder.hpp"
 #include "../../layeredfs/storage_bindings.hpp"
 
 namespace {
 
-constexpr char ModRootPrefix[] = "/kaihen/contents/";
 constexpr char RomfsSuffix[] = "/romfs";
-constexpr char HexDigits[] = "0123456789abcdef";
 constexpr Result PathNotFound = MAKERESULT(2, 1);
 
 static_assert(sizeof(FsDirectoryEntry) ==
@@ -35,24 +34,22 @@ static_assert(offsetof(FsDirectoryEntry, type) ==
 static_assert(offsetof(FsDirectoryEntry, file_size) ==
               offsetof(LayeredFs::CodeFsDirectoryEntry, file_size));
 
+/// The mod folder that the last scan found, and its ID. A launch is prepared
+/// on HEN's main thread and starts with the scan, so every path of its view
+/// lies in the same folder.
+u64 found_folder_id = 0;
+char found_folder[LayeredFs::ModFolderPathCapacity] = {};
+
 bool formatRootPath(u64 program_id,
                     char (&path)[LayeredFs::SdTreePathCapacity]) {
     const u64 folder_id = LayeredFs::contentsFolderId(program_id);
-    if (!folder_id) return false;
+    if (!folder_id || folder_id != found_folder_id) return false;
 
-    constexpr size_t prefix_size = sizeof(ModRootPrefix) - 1;
-    constexpr size_t suffix_size = sizeof(RomfsSuffix) - 1;
-    static_assert(prefix_size + 16 + suffix_size <
+    static_assert(sizeof(found_folder) + sizeof(RomfsSuffix) <=
                   LayeredFs::SdTreePathCapacity);
-
-    std::memcpy(path, ModRootPrefix, prefix_size);
-    for (size_t index = 0; index < 16; index++) {
-        const unsigned shift = static_cast<unsigned>((15 - index) * 4);
-        path[prefix_size + index] =
-            HexDigits[(folder_id >> shift) & 15];
-    }
-    std::memcpy(path + prefix_size + 16, RomfsSuffix, suffix_size);
-    path[prefix_size + 16 + suffix_size] = '\0';
+    const size_t length = std::strlen(found_folder);
+    std::memcpy(path, found_folder, length);
+    std::memcpy(path + length, RomfsSuffix, sizeof(RomfsSuffix));
     return true;
 }
 
@@ -169,8 +166,8 @@ LayeredFs::SdTreeScanResult scanLayeredFsLooseFiles(
         return {LayeredFs::SdTreeScanStatus::InvalidInput, 0, 0, 0};
     catalog->clear();
 
-    char root[LayeredFs::SdTreePathCapacity] = {};
-    if (!formatRootPath(program_id, root))
+    const u64 folder_id = LayeredFs::contentsFolderId(program_id);
+    if (!folder_id)
         return {LayeredFs::SdTreeScanStatus::InvalidInput, 0, 0, 0};
     auto* scratch = new (std::nothrow) ScanScratch;
     if (!scratch)
@@ -180,6 +177,14 @@ LayeredFs::SdTreeScanResult scanLayeredFsLooseFiles(
     const LayeredFs::CodeFsDirectoryMethods methods = {
         openDirectory, readDirectory, closeDirectory,
     };
+    LayeredFs::findModFolder(sd, folder_id, methods, &scratch->entry,
+                             found_folder);
+    found_folder_id = folder_id;
+    char root[LayeredFs::SdTreePathCapacity] = {};
+    if (!formatRootPath(program_id, root)) {
+        delete scratch;
+        return {LayeredFs::SdTreeScanStatus::InvalidInput, 0, 0, 0};
+    }
     // No entry limit: the catalog grows until HEN runs out of memory.
     LayeredFs::SdTreeScanResult result = LayeredFs::scanSdTree(
         sd, root, methods, &scratch->entry, scratch->path, SIZE_MAX,
@@ -193,6 +198,10 @@ LayeredFs::SdTreeScanResult scanLayeredFsLooseFiles(
     if (result.status != LayeredFs::SdTreeScanStatus::Success)
         catalog->clear();
     return result;
+}
+
+const char* layeredFsModFolder() {
+    return found_folder;
 }
 
 bool formatLayeredFsRomfsRoot(

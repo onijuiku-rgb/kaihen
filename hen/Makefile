@@ -17,6 +17,7 @@ OBJECTS += $(OUT)/fs_image.o $(OUT)/fs_plan.o $(OUT)/fs_sd_capture.o \
            $(OUT)/tail_image.o $(OUT)/resident_package.o \
            $(OUT)/stage_tail.o $(OUT)/install_hooks.o \
            $(OUT)/layeredfs_images.o $(OUT)/sd_tree_scan.o \
+           $(OUT)/mod_folder.o \
            $(OUT)/storage_bindings.o \
            $(OUT)/romfs_compose.o $(OUT)/romfs_list.o $(OUT)/romfs_image.o \
            $(OUT)/overlay_map.o \
@@ -26,13 +27,15 @@ OBJECTS += $(OUT)/fs_image.o $(OUT)/fs_plan.o $(OUT)/fs_sd_capture.o \
 # at its start (resident_image.hpp); the LayeredFS Makefile builds both.
 LAYEREDFS_IMAGES := $(LAYEREDFS)/build/builtin-tail.bin \
                     $(LAYEREDFS)/build/builtin-resident.bin
+# zlib unpacks the game titles that name mod folders (mod_folder_namer.cpp).
+PORTLIBS := $(DEVKITPRO)/portlibs/switch
 ARCH := $(SWITCH2_CPU) -mtp=soft -fPIE
 CXXFLAGS := $(ARCH) -std=gnu++20 -O2 -Wall -Wextra -Werror \
     -Wno-missing-field-initializers -fno-exceptions -fno-rtti \
     -ffunction-sections -fdata-sections -MMD -MP \
     -D__SWITCH__ -D__SWITCH2__ \
     -I$(LIBOUNCE)/include -I$(DEVKITPRO)/libnx/include -I../libkaihen/include \
-    -Isource
+    -Isource -isystem $(PORTLIBS)/include
 LDFLAGS := $(ARCH) -specs=$(OUT)/switch.specs -Wl,--gc-sections \
     -Wl,-Map,$(OUT)/hen.map
 
@@ -73,7 +76,8 @@ $(OUT)/layeredfs_images.o: source/layeredfs_images.S $(LAYEREDFS_IMAGES) | $(OUT
 # HEN links libounce without its allocator (-lounce_core) and keeps
 # newlib's malloc: mimalloc's fixed costs do not fit a small heap.
 $(OUT)/hen.elf: $(OBJECTS) $(OUT)/switch.specs $(LIBOUNCE)/lib/libounce_core.a
-	$(PREFIX)g++ $(LDFLAGS) $(OBJECTS) -L$(LIBOUNCE)/lib -lounce_core -o $@
+	$(PREFIX)g++ $(LDFLAGS) $(OBJECTS) -L$(LIBOUNCE)/lib \
+	    -L$(PORTLIBS)/lib -lz -lounce_core -o $@
 
 $(OUT)/main: $(OUT)/hen.elf
 	$(DEVKITPRO)/tools/bin/elf2nso $< $@

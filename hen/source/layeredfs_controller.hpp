@@ -21,6 +21,7 @@
 #include "application_launch_hook.hpp"
 #include "game_arm.hpp"
 #include "launch_watchdog.hpp"
+#include "mod_folder_namer.hpp"
 #include "sm_proxy.hpp"
 #include "config.hpp"
 #include "../../common/hen_reload.h"
@@ -69,7 +70,7 @@ class LayeredFsController {
     /// True once LayeredFS is installed, switched off, or has failed.
     bool settled() const;
     /// True when a HEN reload may take LayeredFS out of FS.
-    bool canRemove() const { return canPause() && settled(); }
+    bool canRemove() const { return canPause() && settled() && !namer_.busy(); }
     /// Withdraws the last game's view, for a HEN reload. An application that
     /// was started in place of a modded game has one. When something still
     /// has that RomFS open after a while, the view stays, and the open RomFS
@@ -87,14 +88,16 @@ class LayeredFsController {
     /// The reply of GetApplicationLaunchStatus.
     HenApplicationLaunchStatus launchStatus() const;
 
-    /// Deletes the installation and closes its RO session. HEN calls it
-    /// before it closes the FS root and SM session that they came from.
+    /// Stops naming folders, deletes the installation and closes its RO
+    /// session. HEN calls it before it closes the FS root and SM session that
+    /// they came from.
     void closeInstallation();
 
   private:
     // Launches and views
     void stepApplicationLaunch();
     void retireExitedOverlay();
+    void stepFolderNames();
     Result prepareApplicationOverlay(u64 program_id);
     Result openGameRomfs(GameMemory& memory, Service* program_root,
                          FsStorage* storage);
@@ -121,6 +124,12 @@ class LayeredFsController {
     Service ro_ = {};
     HenLayeredFsStatus status_ = {HenLayeredFsPhase_Waiting, 0, 0};
     bool enabled_ = true;
+    /// Mod folders are named once LayeredFS is on and after each game, when
+    /// names_wanted_ is set.
+    ModFolderNamer namer_;
+    bool name_folders_ = true;
+    bool names_wanted_ = true;
+    u64 next_names_check_ = 0;
     HenLayeredFsCarry carry_ = {};
     LayeredFs::CodeFsModuleSettings module_settings_ = {};
     u64 last_prepared_process_ = 0;

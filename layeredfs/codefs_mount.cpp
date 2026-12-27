@@ -23,8 +23,6 @@
 namespace LayeredFs {
 namespace {
 
-constexpr char Hex[] = "0123456789abcdef";
-constexpr char PathPrefix[] = "/kaihen/contents/";
 constexpr char PathSuffix[] = "/exefs";
 constexpr char PatchRoot[] = "/kaihen/exefs_patches";
 
@@ -96,24 +94,25 @@ void scanPatchRoot(void* sd_filesystem,
     if (scan.status != SdTreeScanStatus::Success) workspace->patch_count = 0;
 }
 
-bool formatLoosePath(char (&path)[CodeFsModPathCapacity], uint64_t program_id) {
+/// Writes the path of the program's exefs folder, in its mod folder.
+bool findLoosePath(void* sd_filesystem, uint64_t program_id,
+                   const CodeFsDirectoryMethods& methods,
+                   CodeFsMountWorkspace* workspace) {
     // A game's folder is named after the program ID with its last three hex
     // digits cleared, as contentsFolderId in storage_bindings.cpp names it.
     // A system program's is its whole ID (contents/0400000000000036).
     if (!isCodeFsProgramId(program_id)) return false;
     const uint64_t base_id = isApplicationProgramId(program_id)
         ? program_id & ~0xfffull : program_id;
-    size_t position = 0;
-    for (size_t index = 0; PathPrefix[index]; index++) {
-        path[position++] = PathPrefix[index];
+    static_assert(CodeFsModPathCapacity >=
+                  ModFolderPathCapacity + sizeof(PathSuffix) - 1);
+    size_t position = findModFolder(
+        sd_filesystem, base_id, methods, &workspace->directory_entry,
+        reinterpret_cast<char (&)[ModFolderPathCapacity]>(
+            workspace->loose_path));
+    for (size_t index = 0; index < sizeof(PathSuffix); index++) {
+        workspace->loose_path[position++] = PathSuffix[index];
     }
-    for (int shift = 60; shift >= 0; shift -= 4) {
-        path[position++] = Hex[(base_id >> shift) & 0xf];
-    }
-    for (size_t index = 0; PathSuffix[index]; index++) {
-        path[position++] = PathSuffix[index];
-    }
-    path[position] = '\0';
     return true;
 }
 
@@ -318,7 +317,8 @@ CodeFsMountResult prepareCodeFsMount(void* native_filesystem,
     const bool patch_only = isCompatModuleProgramId(requested_program_id);
     if (patch_only) {
         workspace->loose_path[0] = '\0';
-    } else if (!formatLoosePath(workspace->loose_path, requested_program_id) ||
+    } else if (!findLoosePath(sd_filesystem, requested_program_id,
+                              directory_methods, workspace) ||
         !formatPackagePath(workspace->loose_path, workspace->package_path)) {
         return {CodeFsMountStatus::NativeOnly,
                 CodeFsIdentityStatus::NotChecked, no_scan,

@@ -157,6 +157,8 @@ bool applyGameSetting(Text key, Text value, KaihenGameSettings* game) {
 bool applySetting(Text section, Text key, Text value, KaihenConfig* config) {
     if (section.equals("layeredfs") && key.equals("enabled"))
         return parseBool(value, &config->layeredfs_enabled);
+    if (section.equals("layeredfs") && key.equals("name_folders"))
+        return parseBool(value, &config->layeredfs_name_folders);
     if (section.equals("modules") && key.equals("attach"))
         return parseBool(value, &config->modules_attach);
     if (section.equals("hbloader") && key.equals("override_key"))
