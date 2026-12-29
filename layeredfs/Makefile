@@ -165,8 +165,9 @@ build/codefs-mount-test: codefs_mount.cpp codefs_mount.hpp \
                          codefs_mount_test.cpp codefs_identity.cpp \
                          codefs_package.cpp codefs_package.hpp \
                          codefs_scan.cpp codefs_view.cpp sd_tree_scan.cpp \
+                         mod_folder.cpp mod_folder.hpp \
                          signed_policy.cpp signed_policy.hpp | build
-	$(CXX) $(CXXFLAGS) codefs_mount.cpp codefs_identity.cpp \
+	$(CXX) $(CXXFLAGS) codefs_mount.cpp codefs_identity.cpp mod_folder.cpp \
 	    codefs_package.cpp codefs_scan.cpp codefs_view.cpp sd_tree_scan.cpp \
 	    signed_policy.cpp codefs_mount_test.cpp -o $@
 
@@ -208,7 +209,10 @@ build/signed-policy.a64.o: signed_policy.cpp signed_policy.hpp \
 
 build/codefs-mount.a64.o: codefs_mount.cpp codefs_mount.hpp \
                           codefs_identity.hpp codefs_scan.hpp \
-                          signed_policy.hpp | build
+                          mod_folder.hpp signed_policy.hpp | build
+	$(A64_PREFIX)g++ $(A64_RESIDENT_SMALL_FLAGS) -c $< -o $@
+
+build/mod-folder.a64.o: mod_folder.cpp mod_folder.hpp codefs_scan.hpp | build
 	$(A64_PREFIX)g++ $(A64_RESIDENT_SMALL_FLAGS) -c $< -o $@
 
 build/codefs-bindings.a64.o: codefs_bindings.cpp codefs_bindings.hpp \
@@ -382,6 +386,7 @@ build/builtin-resident.elf: build/builtin-resident-header.o \
                             build/codefs-view.a64.o build/codefs-scan.a64.o \
                             build/codefs-identity.a64.o \
                             build/codefs-mount.a64.o \
+                            build/mod-folder.a64.o \
                             build/signed-policy.a64.o \
                             build/sd-tree-scan.a64.o \
                             build/fs-arena.a64.o \

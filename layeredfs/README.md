@@ -24,6 +24,24 @@ A system program's or applet's folder is named after its whole program ID:
 games only. A file in `exefs/` can also add a code file that the program does
 not have.
 
+A game's ID can be followed by a space and any text, such as
+`0100000000010000 [Super Mario Odyssey]`. HEN adds the game's title itself:
+it renames `<folder-id>` folders when it starts and after each game, while no
+game is open. The title comes from the console, so a game that is not
+installed keeps its folder's name. To turn the renaming off, put this in
+`sdmc:/kaihen/config/kaihen.ini`, and create the file if it is not there:
+
+```ini
+[layeredfs]
+name_folders = 0
+```
+
+Folders with a title still work then.
+
+If a game has both folders, only the one without a title is used, and
+neither is renamed. So copy a mod's update into the folder with the title,
+or a new `<folder-id>` folder will hide it.
+
 To find a game's folder, launch the game once and read
 `sdmc:/kaihen/layeredfs/status.txt`. Its last line names the folder that
 the game's mods were read from.

@@ -33,6 +33,7 @@ void testDefaults() {
     KaihenConfigProblems problems;
     const KaihenConfig config = parse("", &problems);
     assert(config.layeredfs_enabled);
+    assert(config.layeredfs_name_folders);
     assert(config.modules_attach);
     assert(config.modules_creport);
     assert(config.hbloader_override_button == KaihenButton_R);
@@ -62,12 +63,14 @@ void testSettings() {
         "; kaiHEN\n"
         "[layeredfs]\r\n"
         "enabled = 0 ; mods off for now\n"
+        "name_folders = 0\n"
         "\n"
         "[hbloader]\n"
         "  override_key=ZR\n"
         "# a comment\n",
         &problems);
     assert(!config.layeredfs_enabled);
+    assert(!config.layeredfs_name_folders);
     assert(config.hbloader_override_button == KaihenButton_ZR);
     assert(!problems.malformed_lines && !problems.invalid_values);
 }

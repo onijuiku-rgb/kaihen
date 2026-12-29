@@ -35,6 +35,8 @@ constexpr char LoosePolicyPath[] =
 bool loose_folder_exists = true;
 bool patch_folder_exists = false;
 char observed_loose_path[CodeFsModPathCapacity] = {};
+/// The folders in /kaihen/contents. Without any, the root does not open.
+std::vector<CodeFsFileSpec> mod_folders;
 
 struct FakeDirectory {
     const CodeFsFileSpec* files;
@@ -60,6 +62,7 @@ FakeDirectory loose_directory = {};
 const CodeFsFileSpec patch_sets[] = {{"first", 0}};
 const CodeFsFileSpec patch_files[] = {{"12ab.ips", 16}};
 FakeDirectory patch_root = {};
+FakeDirectory contents_directory = {};
 FakeDirectory patch_set = {};
 
 /// nx-hbloader on SD, when present.
@@ -241,6 +244,14 @@ std::vector<uint8_t> buildPackage(const std::vector<CodeFsFileSpec>& members) {
 
 uint32_t openDirectory(void* fs, CodeFsDirectoryOutput* out,
                        const char* path, uint32_t mode) {
+    if (std::strcmp(path, "/kaihen/contents") == 0) {
+        assert(fs == &sd_fs && mode == 1);
+        if (mod_folders.empty()) return 0x202;
+        contents_directory = {mod_folders.data(), mod_folders.size(), 0, true,
+                              true};
+        *out->value = &contents_directory;
+        return 0;
+    }
     FakeDirectory* directory = nullptr;
     if (fs == &sd_fs && isModulePath(path)) {
         // Only files: the games' own folders are not among them.
@@ -588,6 +599,51 @@ void testCompatModules(const CodeFsFileMethods& file_methods,
     patch_folder_exists = false;
 }
 
+/// The mod folder's name may continue after the ID.
+void testFolderNames(const CodeFsFileMethods& file_methods,
+                     const CodeFsDirectoryMethods& directory_methods,
+                     uint64_t program_id) {
+    static CodeFsMountWorkspace workspace;
+    const CodeFsFileSpec mod_files[] = {{"main", 200}};
+    loose_folder_exists = true;
+    patch_folder_exists = false;
+    loose_files = mod_files;
+    loose_file_count = 1;
+    package.clear();
+    std::memcpy(policy + 0x90, &program_id, sizeof(program_id));
+    const auto expectFolder = [&](const char* name) {
+        const auto result = prepareCodeFsMount(
+            &native_fs, &sd_fs, program_id, file_methods, directory_methods,
+            &workspace);
+        assert(result.status == CodeFsMountStatus::Ready);
+        const std::string folder = std::string("/kaihen/contents/") + name;
+        assert(observed_loose_path == folder + "/exefs");
+        assert(workspace.loose_path == folder + "/exefs");
+        assert(workspace.package_path == folder + "/exefs.nsp");
+        assert(!contents_directory.open);
+    };
+
+    mod_folders = {{"0400000000015000 [Other]", 0},
+                   {"0400000000016000 [A Game]", 0},
+                   {"0400000000016000 [Second]", 0}};
+    expectFolder("0400000000016000 [A Game]");
+    // The ID alone comes first, wherever it is listed.
+    mod_folders.push_back({"0400000000016000", 0});
+    expectFolder("0400000000016000");
+    // A name must follow a space.
+    mod_folders = {{"0400000000016000-old", 0}, {"04000000", 0}};
+    expectFolder("0400000000016000");
+    // The longest name that fits, and one that does not.
+    const std::string longest = "0400000000016000 " +
+        std::string(ModFolderPathCapacity - 1 - 17 - 17, 'x');
+    mod_folders = {{longest.c_str(), 0}};
+    expectFolder(longest.c_str());
+    const std::string too_long = longest + "x";
+    mod_folders = {{too_long.c_str(), 0}, {"0400000000016000 [Fits]", 0}};
+    expectFolder("0400000000016000 [Fits]");
+    mod_folders.clear();
+}
+
 } // namespace
 
 int main() {
@@ -811,4 +867,5 @@ int main() {
     testSystemProgram(file_methods, directory_methods);
     testCreport(file_methods, directory_methods);
     testCompatModules(file_methods, directory_methods);
+    testFolderNames(file_methods, directory_methods, program_id);
 }

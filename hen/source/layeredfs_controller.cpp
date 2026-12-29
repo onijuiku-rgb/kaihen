@@ -24,6 +24,7 @@
 #include "layeredfs_snapshot.hpp"
 #include "layeredfs_view_prep.hpp"
 #include "layeredfs_program_context.hpp"
+#include "layeredfs_service_catalog.hpp"
 #include "../../common/result.hpp"
 #include "../../common/ro_dmnt.h"
 #include "../../layeredfs/program_id.hpp"
@@ -45,6 +46,7 @@ constexpr u64 LaunchHoldLimitNs = 15000000000ull;
 constexpr char LayeredFsStatusPath[] = "/kaihen/layeredfs/status.txt";
 constexpr Result FsPathNotFound = MAKERESULT(2, 1); // FS: path not found
 constexpr u64 OverlayExitPollNs = 250000000ull;
+constexpr u64 FolderNamesPollNs = 1000000000ull;
 constexpr u32 ReloadRetireAttempts = 5;
 constexpr u64 ReloadRetryNs = 100000000ull;
 /// How long after a failure the module folders are written again.
@@ -86,6 +88,7 @@ LayeredFsController::~LayeredFsController() {
 }
 
 void LayeredFsController::closeInstallation() {
+    namer_.finish(false);
     delete installation_;
     installation_ = nullptr;
     if (serviceIsActive(&ro_)) serviceClose(&ro_);
@@ -97,6 +100,7 @@ void LayeredFsController::setFilesystemRoot(Handle fs_root) {
 
 void LayeredFsController::setConfig(const KaihenConfig& config) {
     enabled_ = config.layeredfs_enabled;
+    name_folders_ = config.layeredfs_name_folders;
     module_settings_ = {};
     module_settings_.attach = config.modules_attach;
     module_settings_.creport = config.modules_creport;
@@ -197,6 +201,7 @@ bool LayeredFsController::step() {
         application_hook_.active()) {
         stepApplicationLaunch();
     }
+    stepFolderNames();
     if (status_.phase == HenLayeredFsPhase_Unsafe) return false;
     if (installing()) {
         stepInstallation();
@@ -282,6 +287,7 @@ void LayeredFsController::stepApplicationLaunch() {
     launch_watchdog_.setProcess(launch.process_id);
     if (launch.process_id != last_prepared_process_) {
         last_prepared_process_ = launch.process_id;
+        names_wanted_ = true;
         const Result result = prepareApplicationOverlay(launch.program_id);
         const HenApplicationLaunchStatus observed =
             application_hook_.status();
@@ -349,6 +355,35 @@ void LayeredFsController::retireExitedOverlay() {
             false);
     }
     checkHealth();
+}
+
+/// Gives new mod folders their game's title, while no application runs. The
+/// titles are read first; the renames then follow a fresh look at PM.
+void LayeredFsController::stepFolderNames() {
+    if (namer_.busy() ? !namer_.ready()
+                      : !names_wanted_ || !name_folders_ ||
+                            status_.phase != HenLayeredFsPhase_Ready)
+        return;
+    // A launch that waits for the parked Loader keeps PM from answering.
+    if (game_.holdsLoader()) return;
+    const u64 now = armGetSystemTick();
+    if (!namer_.busy() && now < next_names_check_) return;
+    next_names_check_ = now + armNsToTicks(FolderNamesPollNs);
+
+    u64 process_id = 0;
+    const Result result = pmdmntGetApplicationProcessId(&process_id);
+    const bool idle = status_.phase == HenLayeredFsPhase_Ready &&
+        !application_hook_.launchArrived() &&
+        !application_hook_.holdingLaunch() &&
+        (result == ProcessNotFound || (R_SUCCEEDED(result) && !process_id));
+    if (namer_.busy()) {
+        // With an application running, the next look is after it exits.
+        namer_.finish(idle);
+        names_wanted_ = !idle;
+        writeStatusFile();
+    } else if (idle) {
+        names_wanted_ = R_SUCCEEDED(namer_.start(fs_root_, &sm_proxy_));
+    }
 }
 
 Result LayeredFsController::prepareApplicationOverlay(u64 program_id) {
@@ -550,7 +585,7 @@ void LayeredFsController::checkHealth() {
 
 /// Writes one line that says whether mods are on, and if not, why.
 void LayeredFsController::writeStatusFile() const {
-    char text[256];
+    char text[512];
     const HenLayeredFsStatus& status = status_;
     int length = 0;
     switch (status.phase) {
@@ -570,10 +605,21 @@ void LayeredFsController::writeStatusFile() const {
             }
             length = std::snprintf(text, sizeof(text),
                 "LayeredFS: on\nLast game: mods read from "
-                "sdmc:/kaihen/contents/%016lx/ (%u loose RomFS files%s%s)\n",
-                last_folder_id_, static_cast<unsigned>(last_loose_files_),
+                "sdmc:%s/ (%u loose RomFS files%s%s)\n",
+                layeredFsModFolder(), static_cast<unsigned>(last_loose_files_),
                 image,
                 last_image_replaces_ ? ", replacing the game's RomFS" : "");
+        }
+        if (length > 0 && namer_.duplicates()) {
+            length += std::snprintf(text + length, sizeof(text) - length,
+                "%u games have two mod folders. The one without a title in "
+                "its name is used.\n",
+                static_cast<unsigned>(namer_.duplicates()));
+        }
+        if (length > 0 && !namer_.busy() && R_FAILED(namer_.result())) {
+            length += std::snprintf(text + length, sizeof(text) - length,
+                "Some mod folders could not be given a title (result 0x%x).\n",
+                static_cast<unsigned>(namer_.result()));
         }
         break;
     case HenLayeredFsPhase_Unsafe:

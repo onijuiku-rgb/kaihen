@@ -19,12 +19,14 @@
 #include "codefs_identity.hpp"
 #include "codefs_package.hpp"
 #include "codefs_scan.hpp"
+#include "mod_folder.hpp"
 #include "sd_tree_scan.hpp"
 
 namespace LayeredFs {
 
 constexpr size_t CodeFsMaxFiles = 64;
-constexpr size_t CodeFsModPathCapacity = 80;
+/// Room for a mod folder's path followed by "/exefs.nsp".
+constexpr size_t CodeFsModPathCapacity = ModFolderPathCapacity + 10;
 constexpr size_t CodeFsMaxPatches = 64;
 /// kaiHEN's attach module and the plugins': Loader has ten subsdk slots.
 constexpr size_t CodeFsMaxModules = 10;

@@ -24,7 +24,6 @@ namespace LayeredFs {
 namespace {
 
 constexpr char Hex[] = "0123456789abcdef";
-constexpr char PathPrefix[] = "/kaihen/contents/";
 constexpr char PathSuffix[] = "/exefs";
 constexpr char PatchRoot[] = "/kaihen/exefs_patches";
 
@@ -107,18 +106,23 @@ void formatFolderId(char* out, uint64_t program_id) {
     *out = '\0';
 }
 
-bool formatLoosePath(char (&path)[CodeFsModPathCapacity], uint64_t program_id) {
+/// Writes the path of the program's exefs folder, in its mod folder. Only a
+/// game's mod folder can have a title in its name.
+bool findLoosePath(void* sd_filesystem, uint64_t program_id,
+                   const CodeFsDirectoryMethods& methods,
+                   CodeFsMountWorkspace* workspace) {
     if (!isCodeFsProgramId(program_id)) return false;
-    size_t position = 0;
-    for (size_t index = 0; PathPrefix[index]; index++) {
-        path[position++] = PathPrefix[index];
+    static_assert(CodeFsModPathCapacity >=
+                  ModFolderPathCapacity + sizeof(PathSuffix) - 1);
+    auto& folder = reinterpret_cast<char (&)[ModFolderPathCapacity]>(
+        workspace->loose_path);
+    size_t position = isApplicationProgramId(program_id)
+        ? findModFolder(sd_filesystem, program_id & ~0xfffull, methods,
+                        &workspace->directory_entry, folder)
+        : formatModFolder(program_id, folder);
+    for (size_t index = 0; index < sizeof(PathSuffix); index++) {
+        workspace->loose_path[position++] = PathSuffix[index];
     }
-    formatFolderId(path + position, program_id);
-    position += 16;
-    for (size_t index = 0; PathSuffix[index]; index++) {
-        path[position++] = PathSuffix[index];
-    }
-    path[position] = '\0';
     return true;
 }
 
@@ -514,7 +518,8 @@ CodeFsMountResult prepareCodeFsMount(void* native_filesystem,
     }
 
     resetWorkspace(workspace);
-    if (!formatLoosePath(workspace->loose_path, requested_program_id) ||
+    if (!findLoosePath(sd_filesystem, requested_program_id,
+                       directory_methods, workspace) ||
         !formatPackagePath(workspace->loose_path, workspace->package_path)) {
         return {CodeFsMountStatus::NativeOnly,
                 CodeFsIdentityStatus::NotChecked, no_scan,

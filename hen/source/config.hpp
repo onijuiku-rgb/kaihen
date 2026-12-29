@@ -66,6 +66,9 @@ struct KaihenGameSettings {
 struct KaihenConfig {
     /// [layeredfs] enabled: whether HEN installs LayeredFS.
     bool layeredfs_enabled = true;
+    /// [layeredfs] name_folders: whether HEN adds a game's title to the name
+    /// of its mod folder.
+    bool layeredfs_name_folders = true;
     /// [modules] attach: whether LayeredFS adds kaiHEN's attach module and
     /// the modules of running plugins to games. Plugins that reach the running
     /// game need it. A game's section can override it (attach = 0).
