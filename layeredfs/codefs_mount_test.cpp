@@ -564,6 +564,30 @@ void testCreport(const CodeFsFileMethods& file_methods,
     assert(result.status == CodeFsMountStatus::NativeOnly);
 }
 
+/// The Switch 1 compatibility modules are a system program: with only an IPS
+/// patch on the SD card, its view has the native files, for the patch to apply
+/// to, and no module.
+void testCompatModules(const CodeFsFileMethods& file_methods,
+                       const CodeFsDirectoryMethods& directory_methods) {
+    static CodeFsMountWorkspace workspace;
+    const uint64_t compat = 0x0400000000000837ull;
+    loose_folder_exists = false;
+    patch_folder_exists = true;
+    package.clear();
+    policy[0xc] = 1;
+    std::memcpy(policy + 0x90, &compat, sizeof(compat));
+
+    const auto result = prepareCodeFsMount(&native_fs, &sd_fs, compat,
+                                           file_methods, directory_methods,
+                                           &workspace, true, nullptr, true);
+    assert(result.status == CodeFsMountStatus::Ready);
+    assert(workspace.program_id == compat && workspace.patch_count == 1);
+    assert(workspace.view_count == workspace.native_count && !workspace.module_count);
+    for (size_t index = 0; index < workspace.view_count; index++)
+        assert(workspace.view[index].source == CodeFsSource::Native);
+    patch_folder_exists = false;
+}
+
 } // namespace
 
 int main() {
@@ -786,4 +810,5 @@ int main() {
     testPluginModules(file_methods, directory_methods, program_id);
     testSystemProgram(file_methods, directory_methods);
     testCreport(file_methods, directory_methods);
+    testCompatModules(file_methods, directory_methods);
 }

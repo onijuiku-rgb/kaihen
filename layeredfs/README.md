@@ -58,6 +58,10 @@ A patch's file name is the build ID in hex, followed by `.ips` or `.ips32`
 (the IPS32 format). Trailing zero bytes of the ID can be left out. `<name>`
 is any folder name, so each patch set can have its own folder.
 
+The system modules that run Switch 1 games (`nnCompatTrampoline`,
+`nnCompatThin` and `nnCompat`) are code files of the system program
+`0400000000000837`, so they can be patched by build ID as well.
+
 ## When changes apply
 
 Mods are read when a game launches. Close the game, change its mods, and
